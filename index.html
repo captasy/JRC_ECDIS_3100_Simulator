@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JRC JAN-9201 ECDIS Simulator — CASY SIMULATIONS</title>
+<style>
+* { box-sizing:border-box; margin:0; padding:0; }
+html,body { width:100%; height:100%; background:#060e06; font-family:'Courier New',monospace; overflow:hidden; }
+
+.ecdis-container { width:100vw; height:100vh; background:#0d1a0d; border:2px solid #1a3a1a; display:flex; flex-direction:column; }
+
+/* TOP BAR */
+.top-bar { background:#0a120a; border-bottom:1px solid #1a3a1a; display:flex; align-items:center; justify-content:space-between; padding:3px 8px; height:28px; flex-shrink:0; }
+.top-bar .brand { color:#00cc44; font-size:12px; font-weight:bold; letter-spacing:2px; }
+.top-bar .model { color:#669966; font-size:10px; }
+.top-bar .datetime { color:#00ff55; font-size:11px; font-weight:bold; }
+.alert-strip { color:#ffaa00; font-size:10px; padding:1px 6px; border:1px solid #ffaa00; }
+
+/* MAIN AREA */
+.main-area { display:flex; flex:1; min-height:0; }
+
+/* LEFT TOOLBAR */
+.left-toolbar { width:38px; background:#080f08; border-right:1px solid #1a3a1a; display:flex; flex-direction:column; align-items:center; padding:4px 0; gap:3px; overflow-y:auto; flex-shrink:0; }
+.lt-btn { width:30px; height:24px; background:#0f1f0f; border:1px solid #1a4a1a; color:#00cc44; font-size:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; border-radius:2px; text-align:center; line-height:1.1; transition:background 0.1s; flex-shrink:0; }
+.lt-btn:hover { background:#1a3a1a; }
+.lt-btn.active { background:#003300; border-color:#00cc44; color:#00ff55; }
+.lt-sep { width:24px; height:1px; background:#1a3a1a; margin:2px 0; flex-shrink:0; }
+
+/* CHART AREA */
+.chart-wrapper { flex:1; position:relative; background:#001a33; overflow:hidden; min-width:0; }
+canvas#chartCanvas { width:100%; height:100%; display:block; }
+
+/* OVERLAYS */
+.chart-info-bar { position:absolute; top:0; left:0; right:0; height:22px; background:rgba(0,10,0,0.88); border-bottom:1px solid #003a00; display:flex; align-items:center; padding:0 8px; gap:14px; font-size:10px; color:#00cc44; overflow:hidden; }
+.cib-item { display:flex; gap:4px; white-space:nowrap; }
+.cib-label { color:#669966; }
+.cib-val { color:#00ff55; font-weight:bold; }
+.own-ship-info { position:absolute; bottom:24px; left:4px; background:rgba(0,10,0,0.92); border:1px solid #003a00; padding:4px 8px; font-size:10px; color:#00cc44; line-height:1.7; min-width:120px; }
+.scale-indicator { position:absolute; bottom:24px; left:50%; transform:translateX(-50%); background:rgba(0,10,0,0.85); border:1px solid #003a00; padding:2px 8px; font-size:10px; color:#00ff55; white-space:nowrap; }
+.ebl-vrm-box { position:absolute; top:26px; left:4px; background:rgba(0,10,0,0.92); border:1px solid #003a00; padding:4px 8px; font-size:10px; color:#00cc44; line-height:1.7; }
+.cursor-box { position:absolute; top:26px; right:4px; background:rgba(0,10,0,0.92); border:1px solid #003a00; padding:4px 8px; font-size:10px; color:#00cc44; line-height:1.7; }
+.hup-indicator { position:absolute; top:26px; left:50%; transform:translateX(-50%); background:rgba(0,10,0,0.88); border:1px solid #003a00; padding:1px 8px; font-size:9px; color:#669966; white-space:nowrap; }
+.casy-brand { position:absolute; bottom:4px; left:8px; font-size:9.5px; color:#ffdd00; letter-spacing:1.5px; font-weight:bold; opacity:0.85; pointer-events:none; text-shadow:0 0 6px rgba(255,220,0,0.3); }
+.mob-marker { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:16px; height:16px; border-radius:50%; border:2px solid red; background:rgba(255,0,0,0.2); animation:mobFlash 0.8s infinite; }
+@keyframes mobFlash { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+/* RIGHT PANEL */
+.right-panel { width:196px; background:#060e06; border-left:1px solid #1a3a1a; display:flex; flex-direction:column; overflow:hidden; flex-shrink:0; }
+.tab-bar { display:flex; border-bottom:1px solid #1a3a1a; flex-shrink:0; }
+.tab { flex:1; padding:4px 2px; font-size:9px; text-align:center; color:#669966; cursor:pointer; border-right:1px solid #1a3a1a; transition:background 0.1s; white-space:nowrap; }
+.tab:last-child { border-right:none; }
+.tab.active { background:#0d200d; color:#00ff55; border-bottom:1px solid #00cc44; }
+.tab:hover { background:#0a180a; }
+.panel-section { display:none; overflow-y:auto; flex:1; }
+.panel-section.active { display:block; }
+.rp-section { border-bottom:1px solid #1a3a1a; padding:4px 8px; }
+.rp-title { color:#669966; font-size:9px; letter-spacing:1px; text-transform:uppercase; margin-bottom:3px; border-bottom:1px solid #1a3a1a; padding-bottom:2px; }
+.rp-row { display:flex; justify-content:space-between; font-size:10px; margin:1px 0; }
+.rp-key { color:#669966; }
+.rp-val { color:#00ff55; font-weight:bold; }
+.rp-val.warn { color:#ffaa00; }
+.rp-val.alarm { color:#ff4444; }
+.rp-val.normal { color:#00ff55; }
+.ais-target { display:flex; flex-direction:column; border:1px solid #1a3a1a; padding:3px 5px; margin:2px 0; background:#0a150a; cursor:pointer; font-size:9px; border-radius:2px; transition:background 0.1s; }
+.ais-target:hover { background:#0d200d; border-color:#00aa33; }
+.ais-target.selected { border-color:#00ff55; background:#001a00; }
+.ais-name { color:#00ff55; font-size:10px; font-weight:bold; }
+.ais-info { color:#669966; }
+.alert-item { display:flex; align-items:flex-start; gap:4px; padding:3px 0; border-bottom:1px solid #1a2a1a; font-size:9px; }
+.alert-dot { width:6px; height:6px; border-radius:50%; margin-top:2px; flex-shrink:0; }
+.dot-warn { background:#ffaa00; }
+.dot-alarm { background:#ff4444; animation:mobFlash 1s infinite; }
+.dot-ok { background:#00cc44; }
+.alert-text { color:#cccccc; line-height:1.4; }
+.conning-mini { background:#0a120a; border:1px solid #1a4a1a; padding:4px; margin:3px 0; border-radius:2px; }
+.conning-label { color:#669966; font-size:8px; }
+.conning-bar-bg { height:8px; background:#0d1a0d; border:1px solid #1a3a1a; position:relative; margin:2px 0; }
+.conning-bar-fill { height:100%; background:#00aa33; transition:width 0.5s; }
+.conning-val { color:#00ff55; font-size:10px; font-weight:bold; text-align:right; }
+.rudder-gauge { position:relative; height:18px; background:#0d1a0d; border:1px solid #1a3a1a; margin:2px 0; display:flex; align-items:center; overflow:hidden; }
+.rudder-center { position:absolute; left:50%; top:0; bottom:0; width:1px; background:#003a00; }
+.rudder-fill { position:absolute; top:0; bottom:0; background:#00aa55; transition:all 0.3s; }
+.rudder-text { position:absolute; width:100%; text-align:center; font-size:10px; font-weight:bold; color:#00ff55; z-index:1; }
+.wind-compass { width:60px; height:60px; border-radius:50%; border:1px solid #1a4a1a; background:#080f08; position:relative; margin:4px auto; display:flex; align-items:center; justify-content:center; }
+.compass-n { position:absolute; top:2px; left:50%; transform:translateX(-50%); font-size:8px; color:#ff6666; }
+.compass-s { position:absolute; bottom:2px; left:50%; transform:translateX(-50%); font-size:7px; color:#669966; }
+.compass-e { position:absolute; right:3px; top:50%; transform:translateY(-50%); font-size:7px; color:#669966; }
+.compass-w { position:absolute; left:3px; top:50%; transform:translateY(-50%); font-size:7px; color:#669966; }
+.hdg-arrow { width:2px; height:22px; background:#00ff55; position:absolute; bottom:50%; left:calc(50% - 1px); transform-origin:bottom center; border-radius:1px 1px 0 0; }
+.wind-arrow { width:2px; height:17px; background:#ffaa00; position:absolute; bottom:50%; left:calc(50% - 1px); transform-origin:bottom center; border-radius:1px 1px 0 0; opacity:0.85; }
+
+/* RIGHT TOOLBAR */
+.right-toolbar { width:38px; background:#080f08; border-left:1px solid #1a3a1a; display:flex; flex-direction:column; align-items:center; padding:4px 0; gap:3px; flex-shrink:0; }
+.rt-btn { width:30px; height:24px; background:#0f1f0f; border:1px solid #1a4a1a; color:#00cc44; font-size:7.5px; cursor:pointer; display:flex; align-items:center; justify-content:center; border-radius:2px; text-align:center; line-height:1.1; transition:background 0.1s; }
+.rt-btn:hover { background:#1a3a1a; }
+.rt-btn.mob-active { background:#3a0000; border-color:#ff4444; color:#ff6666; }
+.rt-btn.bright { background:#003300; border-color:#00cc44; }
+
+/* BOTTOM PANEL */
+.bottom-panel { background:#080f08; border-top:1px solid #1a3a1a; display:flex; align-items:stretch; height:46px; flex-shrink:0; overflow-x:auto; }
+.bp-section { display:flex; align-items:center; padding:0 6px; gap:4px; border-right:1px solid #1a3a1a; flex-shrink:0; }
+.bp-label { color:#669966; font-size:8px; }
+.ctrl-btn { height:30px; min-width:36px; background:#0d1f0d; border:1px solid #1a4a1a; color:#00cc44; font-size:8px; cursor:pointer; border-radius:2px; padding:0 5px; font-family:'Courier New',monospace; transition:background 0.1s; white-space:nowrap; }
+.ctrl-btn:hover { background:#1a3a1a; }
+.ctrl-btn:active { background:#003a00; transform:scale(0.97); }
+.ctrl-btn.toggled { background:#003300; border-color:#00cc44; color:#00ff55; }
+.zoom-btn { width:30px; font-size:16px; font-weight:bold; }
+.silence-btn { background:#331a00; border-color:#cc6600; color:#ffaa00; }
+.ack-btn { background:#200020; border-color:#cc00cc; color:#ff66ff; }
+
+/* STATUS BAR */
+.status-bar { background:#050c05; border-top:1px solid #0f1f0f; height:18px; display:flex; align-items:center; padding:0 8px; gap:14px; font-size:9px; color:#669966; flex-shrink:0; overflow:hidden; }
+.status-ok { color:#00cc44; }
+
+/* MODAL */
+.modal-overlay { display:none; position:absolute; inset:0; background:rgba(0,10,0,0.88); align-items:center; justify-content:center; z-index:200; }
+.modal-overlay.open { display:flex; }
+.modal-box { background:#0a150a; border:1px solid #00cc44; padding:12px 16px; min-width:220px; max-width:340px; font-size:11px; color:#00cc44; max-height:80vh; overflow-y:auto; }
+.modal-title { color:#00ff55; font-size:12px; font-weight:bold; border-bottom:1px solid #003a00; padding-bottom:6px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; }
+.modal-close { background:none; border:none; color:#ff6666; cursor:pointer; font-size:16px; font-family:monospace; }
+.modal-note { color:#ffaa00; font-size:9px; margin-top:8px; border-top:1px solid #1a3a1a; padding-top:6px; line-height:1.5; }
+
+/* HELP BOX */
+.help-box { position:absolute; bottom:56px; right:44px; background:#0a150a; border:1px solid #00cc44; padding:8px; max-width:210px; font-size:9px; color:#00cc44; z-index:150; display:none; }
+.help-box.open { display:block; }
+.help-title { color:#00ff55; font-weight:bold; margin-bottom:5px; font-size:10px; }
+.help-line { margin:2px 0; color:#99cc99; }
+
+/* ═══ BRIDGE CONSOLE ═══ */
+.bridge-console { background:#050c05; border-top:2px solid #1a5a1a; display:flex; align-items:stretch; height:165px; flex-shrink:0; overflow-x:auto; }
+
+/* ENGINE TELEGRAPH */
+.telegraph-panel { display:flex; flex-direction:column; align-items:center; padding:5px 8px; border-right:1px solid #1a3a1a; min-width:105px; background:#060d06; gap:2px; }
+.tg-title { color:#ffdd00; font-size:8px; letter-spacing:1.5px; font-weight:bold; text-align:center; }
+.tg-body { position:relative; width:82px; height:112px; background:#080f08; border:1.5px solid #2a5a2a; border-radius:3px; overflow:visible; flex-shrink:0; }
+.tg-zone { position:absolute; left:0; right:0; display:flex; align-items:center; padding-left:12px; font-size:7px; font-weight:bold; cursor:pointer; border-bottom:1px solid #0d0d0d; letter-spacing:0.3px; transition:filter 0.12s; }
+.tg-zone:hover { filter:brightness(1.6); }
+.tg-zone.tg-active { outline:2px solid #ffdd00; outline-offset:-2px; z-index:2; }
+.tg-ptr { position:absolute; right:-10px; width:0; height:0; border-top:6px solid transparent; border-bottom:6px solid transparent; border-left:10px solid #ffdd00; filter:drop-shadow(0 0 4px #ffdd00); transition:top 0.4s cubic-bezier(0.4,0,0.2,1); z-index:10; }
+.tg-order { color:#ffdd00; font-size:9px; font-weight:bold; text-align:center; text-shadow:0 0 6px rgba(255,220,0,0.5); min-height:13px; }
+.tg-rpm { color:#00ff55; font-size:8px; text-align:center; }
+
+/* STEERING WHEEL */
+.helm-panel { display:flex; flex-direction:column; align-items:center; padding:5px 8px; border-right:1px solid #1a3a1a; min-width:215px; background:#060d06; gap:3px; }
+.helm-title { color:#00ddff; font-size:8px; letter-spacing:1.5px; font-weight:bold; }
+.wheel-wrap { position:relative; width:90px; height:90px; cursor:grab; user-select:none; flex-shrink:0; }
+.wheel-wrap:active { cursor:grabbing; }
+.helm-rudder { color:#00ddff; font-size:10px; font-weight:bold; letter-spacing:0.5px; text-shadow:0 0 5px rgba(0,200,255,0.4); text-align:center; }
+.helm-btns { display:flex; gap:2px; justify-content:center; flex-wrap:nowrap; }
+.hbtn { background:#0a150a; border:1px solid #1a4a1a; color:#00cc44; font-size:6.5px; cursor:pointer; padding:3px 3px; font-family:'Courier New',monospace; border-radius:2px; text-align:center; transition:background 0.1s; white-space:nowrap; min-width:40px; }
+.hbtn:hover { background:#1a3a1a; }
+.hbtn.port { border-color:#cc4400; color:#ff8844; }
+.hbtn.port:hover { background:#2a1000; }
+.hbtn.stbd { border-color:#00aa44; color:#00ff66; }
+.hbtn.stbd:hover { background:#002a10; }
+.hbtn.mid { border-color:#aaaa00; color:#ffff44; }
+.hbtn.active-h { box-shadow:0 0 5px currentColor; font-weight:bold; filter:brightness(1.3); }
+
+/* CONNING SIDE */
+.con-side { display:flex; flex-direction:column; gap:3px; padding:5px 8px; border-right:1px solid #1a3a1a; min-width:148px; background:#060d06; }
+.cs-title { color:#669966; font-size:7.5px; letter-spacing:1px; font-weight:bold; border-bottom:1px solid #1a3a1a; padding-bottom:1px; margin-bottom:1px; }
+.cs-row { display:flex; justify-content:space-between; font-size:8.5px; align-items:center; gap:4px; }
+.cs-lbl { color:#669966; font-size:7.5px; }
+.cs-val { color:#00ff55; font-weight:bold; font-size:8.5px; min-width:60px; text-align:right; }
+.cs-bar { flex:1; height:6px; background:#0d1a0d; border:1px solid #1a3a1a; position:relative; overflow:hidden; }
+.cs-bar-fill { height:100%; background:#00aa33; transition:width 0.4s; }
+.cs-rudbar { flex:1; height:6px; background:#0d1a0d; border:1px solid #1a3a1a; position:relative; }
+
+/* HELM LOG */
+.helm-log { display:flex; flex-direction:column; padding:5px 8px; min-width:165px; background:#060d06; gap:1px; overflow-y:auto; flex:1; }
+.hl-title { color:#ffaa00; font-size:8px; letter-spacing:1px; font-weight:bold; margin-bottom:3px; border-bottom:1px solid #1a3a1a; padding-bottom:2px; }
+.hl-entry { font-size:8px; color:#99cc99; border-bottom:1px solid #0d1a0d; padding:1px 0; display:flex; gap:5px; }
+.hl-t { color:#669966; flex-shrink:0; min-width:50px; }
+.hl-c { color:#00ff55; flex-shrink:0; min-width:90px; }
+.hl-w { color:#ffaa00; font-size:7px; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-track { background:#080f08; }
+::-webkit-scrollbar-thumb { background:#1a4a1a; border-radius:2px; }
+</style>
+</head>
+<body>
+<div class="ecdis-container" id="mainECDIS">
+
+<!-- TOP BAR -->
+<div class="top-bar">
+  <div><span class="brand">JRC</span><span class="model">&nbsp;JAN-9201 ECDIS</span></div>
+  <div class="alert-strip" id="alertStrip"><span>&#9679; SYSTEM NORMAL</span></div>
+  <div class="datetime" id="clockDisplay">UTC 00:00:00 | 2025-01-01</div>
+</div>
+
+<!-- MAIN AREA -->
+<div class="main-area">
+
+  <!-- LEFT TOOLBAR -->
+  <div class="left-toolbar">
+    <div class="lt-btn active" id="btnNup" onclick="setHeadingMode('NUP')">N<br>UP</div>
+    <div class="lt-btn" id="btnCup" onclick="setHeadingMode('CUP')">C<br>UP</div>
+    <div class="lt-btn" id="btnHup" onclick="setHeadingMode('HUP')">H<br>UP</div>
+    <div class="lt-sep"></div>
+    <div class="lt-btn" id="btnTM" onclick="setMotion('TM')">TM</div>
+    <div class="lt-btn active" id="btnRM" onclick="setMotion('RM')">RM</div>
+    <div class="lt-sep"></div>
+    <div class="lt-btn active" id="btnEBL" onclick="toggleLayer('ebl')">EBL</div>
+    <div class="lt-btn active" id="btnVRM" onclick="toggleLayer('vrm')">VRM</div>
+    <div class="lt-btn" id="btnPI" onclick="toggleLayer('pi')">PI</div>
+    <div class="lt-sep"></div>
+    <div class="lt-btn" id="btnRADAR" onclick="toggleLayer('radar')">RDR</div>
+    <div class="lt-btn active" id="btnAIS" onclick="toggleLayer('ais')">AIS</div>
+    <div class="lt-btn active" id="btnTT" onclick="toggleLayer('tt')">TT</div>
+    <div class="lt-sep"></div>
+    <div class="lt-btn active" id="btnROUTE" onclick="toggleLayer('route')">RTE</div>
+    <div class="lt-btn" onclick="openModal('waypoint')">WPT</div>
+    <div class="lt-sep"></div>
+    <div class="lt-btn" id="btnGUARD" onclick="toggleLayer('guard')">GRD</div>
+    <div class="lt-sep"></div>
+    <div class="lt-btn" onclick="openModal('chart')">CHT</div>
+    <div class="lt-btn" id="btnHelp" onclick="toggleHelp()">HLP</div>
+  </div>
+
+  <!-- CHART CANVAS -->
+  <div class="chart-wrapper" id="chartWrapper">
+    <canvas id="chartCanvas"></canvas>
+
+    <div class="chart-info-bar">
+      <div class="cib-item"><span class="cib-label">LAT</span><span class="cib-val" id="dispLat">35°42.3'N</span></div>
+      <div class="cib-item"><span class="cib-label">LON</span><span class="cib-val" id="dispLon">139°45.8'E</span></div>
+      <div class="cib-item"><span class="cib-label">HDG</span><span class="cib-val" id="dispHdg">045°</span></div>
+      <div class="cib-item"><span class="cib-label">COG</span><span class="cib-val" id="dispCog">047°</span></div>
+      <div class="cib-item"><span class="cib-label">SOG</span><span class="cib-val" id="dispSog">12.4kn</span></div>
+      <div class="cib-item"><span class="cib-label">STW</span><span class="cib-val" id="dispStw">12.1kn</span></div>
+      <div class="cib-item"><span class="cib-label">DEPTH</span><span class="cib-val" id="dispDepth">48.2m</span></div>
+      <div class="cib-item"><span class="cib-label">SCALE</span><span class="cib-val" id="dispScale">1:25000</span></div>
+    </div>
+
+    <div class="hup-indicator" id="modeIndicator">N-UP &nbsp;|&nbsp; RM &nbsp;|&nbsp; ENC S-57</div>
+
+    <div class="cursor-box">
+      <div style="color:#669966;font-size:9px;margin-bottom:2px;">CURSOR</div>
+      <div class="rp-row"><span class="rp-key">LAT</span><span class="rp-val" id="curLat">35°42.5'N</span></div>
+      <div class="rp-row"><span class="rp-key">LON</span><span class="rp-val" id="curLon">139°46.1'E</span></div>
+      <div class="rp-row"><span class="rp-key">BRG</span><span class="rp-val" id="curBrg">052°</span></div>
+      <div class="rp-row"><span class="rp-key">RNG</span><span class="rp-val" id="curRng">0.34nm</span></div>
+    </div>
+
+    <div class="ebl-vrm-box">
+      <div style="color:#669966;font-size:9px;margin-bottom:2px;">EBL / VRM</div>
+      <div class="rp-row"><span class="rp-key">EBL1</span><span class="rp-val" id="ebl1val">047.2°</span></div>
+      <div class="rp-row"><span class="rp-key">VRM1</span><span class="rp-val" id="vrm1val">1.25nm</span></div>
+    </div>
+
+    <div class="own-ship-info">
+      <div style="color:#669966;font-size:9px;margin-bottom:2px;">OWN SHIP</div>
+      <div class="rp-row"><span class="rp-key">GPS</span><span class="rp-val">ACTIVE</span></div>
+      <div class="rp-row"><span class="rp-key">DR</span><span class="rp-val">OK</span></div>
+      <div class="rp-row"><span class="rp-key">GYRO</span><span class="rp-val" id="gyroVal">045.1°</span></div>
+      <div class="rp-row"><span class="rp-key">ROT</span><span class="rp-val" id="rotVal">+0.0°/m</span></div>
+    </div>
+
+    <div class="scale-indicator" id="scaleBar">|&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;| 0.5 nm</div>
+    <div class="casy-brand">CASY SIMULATIONS</div>
+    <div class="mob-marker" id="mobMarker"></div>
+
+    <!-- MODAL -->
+    <div class="modal-overlay" id="modalOverlay">
+      <div class="modal-box">
+        <div class="modal-title"><span id="modalTitle">INFO</span><button class="modal-close" onclick="closeModal()">&#10005;</button></div>
+        <div id="modalContent"></div>
+      </div>
+    </div>
+
+    <!-- HELP -->
+    <div class="help-box" id="helpBox">
+      <div class="help-title">&#9632; QUICK REFERENCE</div>
+      <div class="help-line">N/C/H UP — heading mode</div>
+      <div class="help-line">TM / RM — motion mode</div>
+      <div class="help-line">EBL — electronic bearing line</div>
+      <div class="help-line">VRM — variable range marker</div>
+      <div class="help-line">PI — parallel index lines</div>
+      <div class="help-line">GRD — guard ring alarm zone</div>
+      <div class="help-line">MOB — man overboard mark</div>
+      <div class="help-line">WHITE vector — COG/SOG (GPS)</div>
+      <div class="help-line">YELLOW dashed — HDG/STW (LOG)</div>
+      <div class="help-line">BLUE vector — AIS target COG</div>
+      <div class="help-line">ZOOM +/− — chart scale</div>
+      <div class="help-line">Telegraph — click zone for order</div>
+      <div class="help-line">Helm — drag wheel or press button</div>
+      <div style="border-top:1px solid #1a3a1a;margin-top:5px;padding-top:4px;color:#ffdd00;font-size:8.5px;letter-spacing:1px;">CASY SIMULATIONS — Training Use Only</div>
+    </div>
+  </div><!-- end chart-wrapper -->
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="tab-bar">
+      <div class="tab active" onclick="switchTab('sensor')" id="tab-sensor">SENSOR</div>
+      <div class="tab" onclick="switchTab('ais')" id="tab-ais">AIS</div>
+      <div class="tab" onclick="switchTab('alert')" id="tab-alert">ALERT</div>
+      <div class="tab" onclick="switchTab('conning')" id="tab-conning">CON</div>
+    </div>
+    <div class="panel-section active" id="panel-sensor">
+      <div class="rp-section">
+        <div class="rp-title">POSITION</div>
+        <div class="rp-row"><span class="rp-key">LAT</span><span class="rp-val" id="rLat">35°42.3'N</span></div>
+        <div class="rp-row"><span class="rp-key">LON</span><span class="rp-val" id="rLon">139°45.8'E</span></div>
+        <div class="rp-row"><span class="rp-key">SOURCE</span><span class="rp-val">GPS 1</span></div>
+        <div class="rp-row"><span class="rp-key">ACCURACY</span><span class="rp-val">&lt;10m</span></div>
+        <div class="rp-row"><span class="rp-key">RAIM</span><span class="rp-val">IN USE</span></div>
+      </div>
+      <div class="rp-section">
+        <div class="rp-title">HEADING / SPEED</div>
+        <div class="rp-row"><span class="rp-key">HDG</span><span class="rp-val" id="rHdg">045°</span></div>
+        <div class="rp-row"><span class="rp-key">HDG SRC</span><span class="rp-val">GYRO 1</span></div>
+        <div class="rp-row"><span class="rp-key">COG</span><span class="rp-val" id="rCog">047°</span></div>
+        <div class="rp-row"><span class="rp-key">SOG</span><span class="rp-val" id="rSog">12.4kn</span></div>
+        <div class="rp-row"><span class="rp-key">STW</span><span class="rp-val" id="rStw">12.1kn</span></div>
+        <div class="rp-row"><span class="rp-key">ROT</span><span class="rp-val" id="rRot">+0.0°/m</span></div>
+      </div>
+      <div class="rp-section">
+        <div class="rp-title">DEPTH / ENVIRONMENT</div>
+        <div class="rp-row"><span class="rp-key">DEPTH</span><span class="rp-val" id="rDepth">48.2m</span></div>
+        <div class="rp-row"><span class="rp-key">WIND</span><span class="rp-val" id="rWind">NE 14kn</span></div>
+        <div class="rp-row"><span class="rp-key">CURRENT</span><span class="rp-val">S 0.8kn</span></div>
+        <div class="rp-row"><span class="rp-key">SEA TEMP</span><span class="rp-val">18.4°C</span></div>
+      </div>
+      <div class="rp-section">
+        <div class="rp-title">ROUTE MONITORING</div>
+        <div class="rp-row"><span class="rp-key">WPT</span><span class="rp-val" id="rWpt">03 / 06</span></div>
+        <div class="rp-row"><span class="rp-key">DTG</span><span class="rp-val" id="rDtg">4.2nm</span></div>
+        <div class="rp-row"><span class="rp-key">ETA</span><span class="rp-val" id="rEta">00:22</span></div>
+        <div class="rp-row"><span class="rp-key">XTE</span><span class="rp-val normal" id="rXte">0.02nm P</span></div>
+        <div class="rp-row"><span class="rp-key">SAFE CTR</span><span class="rp-val">15.0m</span></div>
+      </div>
+    </div>
+    <div class="panel-section" id="panel-ais">
+      <div class="rp-section">
+        <div class="rp-title">AIS TARGETS (6 ACTIVE)</div>
+        <div id="aisList"></div>
+      </div>
+      <div class="rp-section" id="aisDetailSection" style="display:none;">
+        <div class="rp-title">TARGET DETAIL</div>
+        <div id="aisDetail"></div>
+      </div>
+    </div>
+    <div class="panel-section" id="panel-alert">
+      <div class="rp-section">
+        <div class="rp-title">ACTIVE ALERTS</div>
+        <div id="alertList"></div>
+      </div>
+    </div>
+    <div class="panel-section" id="panel-conning">
+      <div class="rp-section">
+        <div class="rp-title">ENGINE / PROPULSION</div>
+        <div class="conning-mini">
+          <div class="conning-label">ENGINE RPM (STBD)</div>
+          <div class="conning-bar-bg"><div class="conning-bar-fill" id="engStbd" style="width:62%"></div></div>
+          <div class="conning-val" id="engStbdVal">62 RPM</div>
+        </div>
+        <div class="conning-mini">
+          <div class="conning-label">ENGINE RPM (PORT)</div>
+          <div class="conning-bar-bg"><div class="conning-bar-fill" id="engPort" style="width:60%"></div></div>
+          <div class="conning-val" id="engPortVal">60 RPM</div>
+        </div>
+        <div class="conning-mini">
+          <div class="conning-label">RUDDER ANGLE</div>
+          <div class="rudder-gauge">
+            <div class="rudder-center"></div>
+            <div class="rudder-fill" id="rudderFill" style="left:50%;width:0%"></div>
+            <div class="rudder-text" id="rudderText">0.0°</div>
+          </div>
+        </div>
+        <div class="rp-row" style="margin-top:4px;"><span class="rp-key">ROT</span><span class="rp-val" id="conROT">+0.0°/min</span></div>
+      </div>
+      <div class="rp-section">
+        <div class="rp-title">WIND / CURRENT</div>
+        <div class="wind-compass">
+          <span class="compass-n">N</span><span class="compass-s">S</span>
+          <span class="compass-e">E</span><span class="compass-w">W</span>
+          <div class="hdg-arrow" id="hdgArrow"></div>
+          <div class="wind-arrow" id="windArrow"></div>
+        </div>
+        <div class="rp-row"><span class="rp-key">WIND BRG</span><span class="rp-val">045°</span></div>
+        <div class="rp-row"><span class="rp-key">WIND SPD</span><span class="rp-val">14kn BFT4</span></div>
+        <div class="rp-row"><span class="rp-key">SET</span><span class="rp-val">180°</span></div>
+        <div class="rp-row"><span class="rp-key">DRIFT</span><span class="rp-val">0.8kn</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT TOOLBAR -->
+  <div class="right-toolbar">
+    <div class="rt-btn bright" id="btnBright" onclick="cycleBrightness()">BRT</div>
+    <div class="rt-btn mob-active" id="btnMOB" onclick="toggleMOB()">MOB</div>
+    <div style="height:4px;"></div>
+    <div class="rt-btn" onclick="openModal('daynight')">D/N</div>
+    <div class="rt-btn" onclick="openModal('sensor')">SNS</div>
+    <div class="rt-btn" onclick="openModal('ownship')">AIS</div>
+    <div class="rt-btn" onclick="openModal('playback')">PLY</div>
+    <div style="flex:1;"></div>
+    <div class="rt-btn" onclick="openModal('about')" style="color:#669966;font-size:7px;">SYS</div>
+  </div>
+</div><!-- end main-area -->
+
+<!-- BOTTOM PANEL -->
+<div class="bottom-panel">
+  <div class="bp-section">
+    <div class="bp-label">ZOOM</div>
+    <button class="ctrl-btn zoom-btn" onclick="changeScale(1)">+</button>
+    <button class="ctrl-btn zoom-btn" onclick="changeScale(-1)">&minus;</button>
+  </div>
+  <div class="bp-section">
+    <div class="bp-label">HEADING MODE</div>
+    <button class="ctrl-btn toggled" onclick="setHeadingMode('NUP')" id="cb-nup">N-UP</button>
+    <button class="ctrl-btn" onclick="setHeadingMode('CUP')" id="cb-cup">C-UP</button>
+    <button class="ctrl-btn" onclick="setHeadingMode('HUP')" id="cb-hup">H-UP</button>
+  </div>
+  <div class="bp-section">
+    <div class="bp-label">MOTION</div>
+    <button class="ctrl-btn" onclick="setMotion('TM')" id="cb-tm">TM</button>
+    <button class="ctrl-btn toggled" onclick="setMotion('RM')" id="cb-rm">RM</button>
+  </div>
+  <div class="bp-section">
+    <div class="bp-label">ALERT</div>
+    <button class="ctrl-btn silence-btn" onclick="silenceAlert()">SILENCE</button>
+    <button class="ctrl-btn ack-btn" onclick="ackAlert()">[ACK]</button>
+  </div>
+  <div class="bp-section">
+    <div class="bp-label">NAV</div>
+    <button class="ctrl-btn" onclick="goHome()">HOME</button>
+  </div>
+  <div class="bp-section">
+    <div class="bp-label">D/NIGHT</div>
+    <button class="ctrl-btn" onclick="openModal('daynight')" id="dnBtn">DAY</button>
+  </div>
+  <div class="bp-section" style="border:none;">
+    <div class="bp-label">FUNCTION</div>
+    <button class="ctrl-btn" onclick="openModal('pi')">PI</button>
+    <button class="ctrl-btn" onclick="openModal('mob_detail')">MOB</button>
+    <button class="ctrl-btn" onclick="openModal('chart_maint')">MAINT</button>
+    <button class="ctrl-btn" onclick="openModal('about')">INFO</button>
+  </div>
+</div>
+
+<!-- ═══ BRIDGE CONSOLE ═══ -->
+<div class="bridge-console">
+
+  <!-- ENGINE TELEGRAPH -->
+  <div class="telegraph-panel">
+    <div class="tg-title">⚙ ENGINE TELEGRAPH</div>
+    <div class="tg-body" id="tgBody"></div>
+    <div class="tg-order" id="tgOrder">FULL AHEAD</div>
+    <div class="tg-rpm" id="tgRpm">RPM: 62</div>
+  </div>
+
+  <!-- STEERING WHEEL -->
+  <div class="helm-panel">
+    <div class="helm-title">⛵ HELM CONTROL</div>
+    <div class="wheel-wrap" id="wheelWrap">
+      <svg width="90" height="90" viewBox="0 0 90 90" id="wheelSVG">
+        <defs>
+          <radialGradient id="hubGrad" cx="50%" cy="40%"><stop offset="0%" stop-color="#1a5a2a"/><stop offset="100%" stop-color="#060e06"/></radialGradient>
+          <radialGradient id="rimGrad" cx="50%" cy="30%"><stop offset="0%" stop-color="#2a6a3a"/><stop offset="100%" stop-color="#0a1a0a"/></radialGradient>
+        </defs>
+        <!-- Outer bezel -->
+        <circle cx="45" cy="45" r="43" fill="#0a140a" stroke="#2a5a2a" stroke-width="3"/>
+        <!-- Rim -->
+        <circle cx="45" cy="45" r="39" fill="none" stroke="url(#rimGrad)" stroke-width="5"/>
+        <!-- Spokes group — rotates with wheel -->
+        <g id="spokeGroup" style="transform-origin:45px 45px">
+          <!-- 8 spokes -->
+          <line x1="45" y1="45" x2="45" y2="8"  stroke="#2a6a3a" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="45" y1="45" x2="45" y2="82" stroke="#2a6a3a" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="45" y1="45" x2="8"  y2="45" stroke="#2a6a3a" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="45" y1="45" x2="82" y2="45" stroke="#2a6a3a" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="45" y1="45" x2="72" y2="18" stroke="#2a6a3a" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="45" y1="45" x2="18" y2="72" stroke="#2a6a3a" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="45" y1="45" x2="72" y2="72" stroke="#2a6a3a" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="45" y1="45" x2="18" y2="18" stroke="#2a6a3a" stroke-width="3.5" stroke-linecap="round"/>
+          <!-- Handle grips -->
+          <circle cx="45" cy="8"  r="4.5" fill="#2a8a4a" stroke="#1a5a2a" stroke-width="1"/>
+          <circle cx="45" cy="82" r="4.5" fill="#2a8a4a" stroke="#1a5a2a" stroke-width="1"/>
+          <circle cx="8"  cy="45" r="4.5" fill="#2a8a4a" stroke="#1a5a2a" stroke-width="1"/>
+          <circle cx="82" cy="45" r="4.5" fill="#2a8a4a" stroke="#1a5a2a" stroke-width="1"/>
+          <circle cx="72" cy="18" r="4.5" fill="#2a8a4a" stroke="#1a5a2a" stroke-width="1"/>
+          <circle cx="18" cy="72" r="4.5" fill="#2a8a4a" stroke="#1a5a2a" stroke-width="1"/>
+          <circle cx="72" cy="72" r="4.5" fill="#2a8a4a" stroke="#1a5a2a" stroke-width="1"/>
+          <circle cx="18" cy="18" r="4.5" fill="#2a8a4a" stroke="#1a5a2a" stroke-width="1"/>
+        </g>
+        <!-- Hub — fixed -->
+        <circle cx="45" cy="45" r="10" fill="url(#hubGrad)" stroke="#00aa33" stroke-width="1.5"/>
+        <circle cx="45" cy="45" r="4"  fill="#00cc44"/>
+        <!-- Top reference tick (fixed) -->
+        <rect x="43.5" y="2" width="3" height="6" fill="#ffdd00" rx="1"/>
+      </svg>
+    </div>
+    <div class="helm-rudder" id="helmRudder">MIDSHIPS &nbsp; 0.0°</div>
+    <div class="helm-btns">
+      <button class="hbtn port" onclick="helmOrder('HARD PORT',-35)">◀◀ H.PORT</button>
+      <button class="hbtn port" onclick="helmOrder('PORT 20°',-20)">P20°</button>
+      <button class="hbtn port" onclick="helmOrder('PORT 10°',-10)">P10°</button>
+      <button class="hbtn mid active-h" id="ho-mid" onclick="helmOrder('MIDSHIPS',0)">MIDS</button>
+      <button class="hbtn stbd" onclick="helmOrder('STBD 10°',10)">S10°</button>
+      <button class="hbtn stbd" onclick="helmOrder('STBD 20°',20)">S20°</button>
+      <button class="hbtn stbd" onclick="helmOrder('HARD STBD',35)">H.STBD ▶▶</button>
+    </div>
+  </div>
+
+  <!-- CONNING GAUGES -->
+  <div class="con-side">
+    <div class="cs-title">PROPULSION</div>
+    <div class="cs-row">
+      <span class="cs-lbl">STBD RPM</span>
+      <div class="cs-bar"><div class="cs-bar-fill" id="cs-stbd" style="width:62%"></div></div>
+      <span class="cs-val" id="cs-stbdv">62 RPM</span>
+    </div>
+    <div class="cs-row">
+      <span class="cs-lbl">PORT RPM</span>
+      <div class="cs-bar"><div class="cs-bar-fill" id="cs-port" style="width:60%"></div></div>
+      <span class="cs-val" id="cs-portv">60 RPM</span>
+    </div>
+    <div class="cs-row">
+      <span class="cs-lbl">RUDDER</span>
+      <div class="cs-rudbar" style="position:relative;">
+        <div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:#003a00;"></div>
+        <div id="cs-rudfill" style="position:absolute;top:0;bottom:0;left:50%;width:0;background:#00aa55;transition:all 0.3s;"></div>
+      </div>
+      <span class="cs-val" id="cs-rudv">0.0°</span>
+    </div>
+    <div style="border-top:1px solid #1a3a1a;margin:2px 0;"></div>
+    <div class="cs-title">NAVIGATION</div>
+    <div class="cs-row"><span class="cs-lbl">HDG (GYRO)</span><span class="cs-val" id="cs-hdg">045°</span></div>
+    <div class="cs-row"><span class="cs-lbl">COG (GPS)</span><span class="cs-val" id="cs-cog">047°</span></div>
+    <div class="cs-row"><span class="cs-lbl">STW (LOG)</span><span class="cs-val" id="cs-stw">12.1 kn</span></div>
+    <div class="cs-row"><span class="cs-lbl">SOG (GPS)</span><span class="cs-val" id="cs-sog">12.4 kn</span></div>
+    <div class="cs-row"><span class="cs-lbl">ROT</span><span class="cs-val" id="cs-rot">+0.0°/m</span></div>
+  </div>
+
+  <!-- HELM LOG -->
+  <div class="helm-log">
+    <div class="hl-title">📋 ORDERS LOG (UTC)</div>
+    <div id="helmLog"></div>
+  </div>
+
+</div><!-- end bridge-console -->
+
+<!-- STATUS BAR -->
+<div class="status-bar">
+  <span class="status-ok">&#9679; GPS1 OK</span>
+  <span class="status-ok">&#9679; GYRO1 OK</span>
+  <span class="status-ok">&#9679; LOG OK</span>
+  <span class="status-ok">&#9679; AIS OK</span>
+  <span class="status-ok">&#9679; S-57 ENC LOADED</span>
+  <span class="status-ok">&#9679; MSC.232(82) COMPLIANT</span>
+  <span style="flex:1;"></span>
+  <span id="statusMsg" class="status-ok">SYSTEM NORMAL — TRAINING MODE</span>
+</div>
+
+</div><!-- end ecdis-container -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// STATE VARIABLES
+// ═══════════════════════════════════════════════════════════════
+const scales   = ['1:5000','1:10000','1:25000','1:50000','1:100000','1:200000'];
+const scaleNm  = [0.05, 0.1, 0.25, 0.5, 1.0, 2.0]; // nm per 80px
+let scaleIdx   = 2;
+let headingMode= 'NUP';
+let motionMode = 'RM';
+let layers     = {ebl:true,vrm:true,pi:false,radar:false,ais:true,tt:true,route:true,guard:false};
+let mobActive  = false;
+let dnMode     = 'DAY';
+let frame      = 0;
+
+// Ship physics
+let heading    = 45.0;   // degrees true
+let cog        = 47.0;
+let sog        = 12.4;   // knots
+let stw        = 12.1;
+let depth      = 48.2;
+let rudder     = 0.0;    // actual rudder angle
+let targetRud  = 0.0;    // commanded rudder
+let rpm        = 62.0;   // actual rpm
+let targetRPM  = 62.0;   // commanded rpm from telegraph
+let eblAngle   = 47.2;
+let vrmRange   = 1.25;
+let selectedAIS= null;
+
+// World position — pixels, 1 nm = PX_PER_NM at base scale
+const PX_PER_NM = 80;
+let ownX = 0, ownY = 0;  // own ship world position
+
+// Wheel drag
+let wheelAngle = 0;
+let dragging   = false;
+let lastAng    = null;
+
+// ═══════════════════════════════════════════════════════════════
+// AIS TARGETS — world positions in nm from own ship start
+// ═══════════════════════════════════════════════════════════════
+const AIS = [
+  {id:1, name:'PACIFIC GLORY',  mmsi:'431012345', cs:'JKPG', cog:220, sog:8.5,  hdg:218, type:71, len:185, draft:9.2,  dest:'TOKYO',     nav:0, nx: 0.3, ny: 1.1},
+  {id:2, name:'SILVER STAR',    mmsi:'636012345', cs:'ELSS', cog:85,  sog:14.2, hdg:87,  type:80, len:228, draft:11.4, dest:'CHIBA',     nav:0, nx: 2.1, ny: 0.4},
+  {id:3, name:'HAKUSAN MARU',   mmsi:'431023456', cs:'JKHM', cog:10,  sog:5.2,  hdg:12,  type:70, len:98,  draft:5.1,  dest:'YOKOHAMA',  nav:0, nx:-0.6, ny:-0.7},
+  {id:4, name:'COAST GUARD 12', mmsi:'431099001', cs:'JCGX', cog:330, sog:18.0, hdg:328, type:55, len:96,  draft:3.8,  dest:'PATROL',    nav:3, nx:-2.8, ny: 0.9},
+  {id:5, name:'MT FUJI MARU',   mmsi:'431034567', cs:'JKFM', cog:180, sog:2.1,  hdg:182, type:70, len:142, draft:7.2,  dest:'YOKOHAMA',  nav:5, nx: 1.5, ny:-2.0},
+  {id:6, name:'TAIYO PILOT',    mmsi:'431001001', cs:'JKTP', cog:270, sog:11.2, hdg:268, type:50, len:28,  draft:1.8,  dest:'PILOT STN', nav:0, nx: 0.8, ny: 1.6},
+];
+// Convert nm offsets to pixel world coords
+AIS.forEach(t => { t.wx = t.nx * PX_PER_NM; t.wy = t.ny * PX_PER_NM; });
+
+const navTxt  = {0:'Under Way Engine',3:'Restricted Maneuv.',5:'Moored',50:'Pilot Vessel'};
+const typeTxt = {50:'Pilot',55:'Law Enf',70:'Cargo',71:'Cargo Gen',80:'Tanker'};
+
+// Route waypoints in world nm coords (own ship starts midway on route)
+const ROUTE_NM = [
+  {x:-1.5, y:-3.5, label:'WPT01'},
+  {x:-0.5, y:-2.0, label:'WPT02'},
+  {x: 0.0, y:-0.5, label:'WPT03*'},
+  {x: 0.8, y: 1.5, label:'WPT04'},
+  {x: 1.4, y: 3.0, label:'WPT05'},
+  {x: 1.8, y: 4.8, label:'WPT06'},
+];
+
+// Alerts
+const ALERTS = [
+  {level:'alarm', text:'XTE exceeds 0.1nm — off route port side'},
+  {level:'warn',  text:'Safety contour approaching — WPT04 area, depth <15m'},
+  {level:'ok',    text:'CPA HAKUSAN MARU — 0.4nm / 08 min'},
+  {level:'ok',    text:'WPT03 passed — next WPT04, DTG 4.2nm'},
+];
+
+// Telegraph zones
+const TG = [
+  {label:'FULL AHEAD',  bg:'#003a00', fg:'#00ff55', rpm: 90},
+  {label:'HALF AHEAD',  bg:'#004800', fg:'#00dd44', rpm: 60},
+  {label:'SLOW AHEAD',  bg:'#003000', fg:'#00aa22', rpm: 35},
+  {label:'DEAD SL.AHD', bg:'#001a00', fg:'#007711', rpm: 18},
+  {label:'STOP',        bg:'#2a0000', fg:'#ff4444', rpm:  0},
+  {label:'DEAD SL.AST', bg:'#2a1200', fg:'#ffaa00', rpm:-18},
+  {label:'SLOW ASTERN', bg:'#331e00', fg:'#ffcc00', rpm:-35},
+  {label:'HALF ASTERN', bg:'#3a2400', fg:'#ffdd00', rpm:-60},
+  {label:'FULL ASTERN', bg:'#442800', fg:'#ffee00', rpm:-90},
+];
+let tgIdx = 0; // FULL AHEAD
+
+// Helm log
+let hlog = [];
+
+// ═══════════════════════════════════════════════════════════════
+// TELEGRAPH
+// ═══════════════════════════════════════════════════════════════
+function buildTelegraph() {
+  const body = document.getElementById('tgBody');
+  const zH   = Math.floor(112 / TG.length);
+  body.innerHTML = '';
+  TG.forEach((z, i) => {
+    const d = document.createElement('div');
+    d.className = 'tg-zone' + (i===tgIdx?' tg-active':'');
+    d.id = 'tgz'+i;
+    d.style.cssText = `height:${zH}px;top:${i*zH}px;background:${z.bg};color:${z.fg};font-size:7px;font-weight:bold;`;
+    d.textContent = z.label;
+    d.onclick = () => setTelegraph(i);
+    body.appendChild(d);
+  });
+  const ptr = document.createElement('div');
+  ptr.className = 'tg-ptr'; ptr.id = 'tgPtr';
+  ptrTo(ptr, tgIdx, zH);
+  body.appendChild(ptr);
+}
+function ptrTo(ptr, idx, zH) {
+  zH = zH || Math.floor(112/TG.length);
+  ptr.style.top = (idx*zH + zH/2 - 6) + 'px';
+}
+function setTelegraph(i) {
+  tgIdx = i;
+  TG.forEach((_,j) => { const e=document.getElementById('tgz'+j); if(e) e.classList.toggle('tg-active',j===i); });
+  const ptr=document.getElementById('tgPtr'); if(ptr) ptrTo(ptr,i);
+  targetRPM = TG[i].rpm;
+  document.getElementById('tgOrder').textContent = TG[i].label;
+  addLog('ENGINE: '+TG[i].label, 'OOW');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STEERING WHEEL
+// ═══════════════════════════════════════════════════════════════
+function getAngle(e, rect) {
+  const cx=rect.left+rect.width/2, cy=rect.top+rect.height/2;
+  const px=e.touches?e.touches[0].clientX:e.clientX;
+  const py=e.touches?e.touches[0].clientY:e.clientY;
+  return Math.atan2(py-cy, px-cx)*180/Math.PI;
+}
+const WW = document.getElementById('wheelWrap');
+WW.addEventListener('mousedown',  e => { dragging=true; lastAng=getAngle(e,WW.getBoundingClientRect()); e.preventDefault(); });
+WW.addEventListener('touchstart', e => { dragging=true; lastAng=getAngle(e,WW.getBoundingClientRect()); e.preventDefault(); },{passive:false});
+document.addEventListener('mousemove', e => {
+  if(!dragging) return;
+  const a=getAngle(e,WW.getBoundingClientRect());
+  let d=a-lastAng; if(d>180)d-=360; if(d<-180)d+=360;
+  wheelAngle=(wheelAngle+d)%360; lastAng=a;
+  targetRud=Math.max(-35,Math.min(35,wheelAngle/4));
+  spinWheel(); updateHelmReadout();
+});
+document.addEventListener('touchmove', e => {
+  if(!dragging) return;
+  const a=getAngle(e,WW.getBoundingClientRect());
+  let d=a-lastAng; if(d>180)d-=360; if(d<-180)d+=360;
+  wheelAngle=(wheelAngle+d)%360; lastAng=a;
+  targetRud=Math.max(-35,Math.min(35,wheelAngle/4));
+  spinWheel(); updateHelmReadout();
+},{passive:false});
+document.addEventListener('mouseup',  () => dragging=false);
+document.addEventListener('touchend', () => dragging=false);
+
+function spinWheel() {
+  const sg = document.getElementById('spokeGroup');
+  if(sg) sg.style.transform = `rotate(${wheelAngle}deg)`;
+}
+function updateHelmReadout() {
+  const r=targetRud;
+  const lbl = Math.abs(r)<2?'MIDSHIPS':r>0?(r<12?'STBD 10°':r<24?'STBD 20°':'HARD STBD'):(r>-12?'PORT 10°':r>-24?'PORT 20°':'HARD PORT');
+  document.getElementById('helmRudder').textContent = lbl+'  '+(r>=0?'+':'')+r.toFixed(1)+'°';
+}
+function helmOrder(txt, angle) {
+  targetRud  = angle;
+  wheelAngle = angle*4;
+  spinWheel(); updateHelmReadout();
+  document.querySelectorAll('.hbtn').forEach(b => b.classList.remove('active-h'));
+  document.querySelectorAll('.hbtn').forEach(b => {
+    const oc = b.getAttribute('onclick')||'';
+    if(oc.includes("'"+txt+"'")) b.classList.add('active-h');
+  });
+  if(txt==='MIDSHIPS') document.getElementById('ho-mid').classList.add('active-h');
+  addLog('HELM: '+txt, 'PILOT');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HELM LOG
+// ═══════════════════════════════════════════════════════════════
+function addLog(cmd, who) {
+  const t=new Date(), p=n=>String(n).padStart(2,'0');
+  hlog.unshift({ts:p(t.getUTCHours())+':'+p(t.getUTCMinutes())+':'+p(t.getUTCSeconds()), cmd, who});
+  if(hlog.length>25) hlog.pop();
+  const el=document.getElementById('helmLog');
+  if(el) el.innerHTML=hlog.map(e=>`<div class="hl-entry"><span class="hl-t">${e.ts}</span><span class="hl-c">${e.cmd}</span><span class="hl-w">${e.who}</span></div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PHYSICS UPDATE (called every frame)
+// ═══════════════════════════════════════════════════════════════
+let lastTime = performance.now();
+function physics(now) {
+  const dt = Math.min((now-lastTime)/1000, 0.15);
+  lastTime = now;
+
+  // Rudder tracks command with lag
+  rudder += (targetRud - rudder) * Math.min(1, dt*1.2);
+
+  // RPM tracks telegraph command with engine lag
+  const tgtR = TG[tgIdx].rpm;
+  rpm += (tgtR - rpm) * Math.min(1, dt*0.08);
+
+  // SOG tracks RPM — ahead positive, astern negative
+  const tgtSOG = tgtR >= 0 ? (rpm/7.5) : (rpm/22);
+  sog += (tgtSOG - sog) * Math.min(1, dt*0.06);
+  sog = Math.max(-5, Math.min(18, sog));
+  stw = sog - 0.3 + (Math.random()-0.5)*0.04;
+
+  // Heading changes from rudder (ROT ≈ 0.35°/min per degree rudder at 12kn)
+  const rot = rudder * 0.35 * Math.max(0.3, Math.abs(sog)/12);
+  heading = ((heading + rot*dt/60 + 360) % 360);
+  cog     = ((heading + (Math.random()-0.5)*1.2 + 360) % 360);
+
+  // Advance own ship world position
+  const sogPx = Math.max(0, sog) * PX_PER_NM / 3600; // px/sec
+  ownX += Math.sin(cog*Math.PI/180) * sogPx * dt;
+  ownY += Math.cos(cog*Math.PI/180) * sogPx * dt;
+
+  // Depth drift
+  depth += (Math.random()-0.5)*0.5; depth=Math.max(15,Math.min(90,depth));
+  eblAngle += (Math.random()-0.5)*0.12; eblAngle=((eblAngle+360)%360);
+
+  // AIS targets advance
+  AIS.forEach(t => {
+    const sp = t.sog * PX_PER_NM / 3600;
+    t.wx += Math.sin(t.cog*Math.PI/180) * sp * dt;
+    t.wy += Math.cos(t.cog*Math.PI/180) * sp * dt;
+    t.cog += (Math.random()-0.5)*0.03;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DISPLAY UPDATE
+// ═══════════════════════════════════════════════════════════════
+function updateDisplays() {
+  const fh = v => String(Math.round(((v%360)+360)%360)).padStart(3,'0')+'°';
+  const s  = (id,v) => { const e=document.getElementById(id); if(e) e.textContent=v; };
+
+  // Top bar
+  s('dispHdg', fh(heading)); s('dispCog', fh(cog));
+  s('dispSog', Math.max(0,sog).toFixed(1)+'kn');
+  s('dispStw', Math.max(0,stw).toFixed(1)+'kn');
+  s('dispDepth', depth.toFixed(1)+'m');
+  s('dispScale', scales[scaleIdx]);
+  // Lat/lon sim
+  const lat=(35.705 + ownY*scaleNm[scaleIdx]/PX_PER_NM*0.01).toFixed(3);
+  const lon=(139.763+ ownX*scaleNm[scaleIdx]/PX_PER_NM*0.01).toFixed(3);
+  const latStr=Math.floor(lat)+'°'+((lat%1)*60).toFixed(2)+"'N";
+  const lonStr=Math.floor(lon)+'°'+((lon%1)*60).toFixed(2)+"'E";
+  ['dispLat','rLat'].forEach(id=>s(id,latStr));
+  ['dispLon','rLon'].forEach(id=>s(id,lonStr));
+
+  // Right panel sensor
+  ['rHdg'].forEach(id=>s(id,fh(heading)));
+  ['rCog'].forEach(id=>s(id,fh(cog)));
+  s('rSog', Math.max(0,sog).toFixed(1)+'kn');
+  s('rStw', Math.max(0,stw).toFixed(1)+'kn');
+  const rotStr=(rudder>=0?'+':'')+(rudder*0.35).toFixed(1)+'°/m';
+  s('rRot',rotStr); s('rotVal',rotStr); s('conROT',rotStr);
+  s('rDepth', depth.toFixed(1)+'m');
+  s('gyroVal', heading.toFixed(1)+'°');
+
+  // Right panel conning
+  const rpmPct = Math.min(100, Math.max(0, Math.abs(rpm)/90*100));
+  const csfill = id => { const e=document.getElementById(id); if(e) e.style.width=rpmPct+'%'; };
+  csfill('engStbd'); csfill('cs-stbd');
+  const portPct = Math.max(0,rpmPct-2);
+  const p2 = id => { const e=document.getElementById(id); if(e) e.style.width=portPct+'%'; };
+  p2('engPort'); p2('cs-port');
+  const rpmDisp = Math.abs(rpm).toFixed(0)+' RPM'+(tgIdx>4?' AST':'');
+  s('engStbdVal',rpmDisp); s('cs-stbdv',rpmDisp);
+  s('engPortVal', Math.max(0,Math.abs(rpm)-2).toFixed(0)+' RPM'+(tgIdx>4?' AST':''));
+  s('cs-portv',   Math.max(0,Math.abs(rpm)-2).toFixed(0)+' RPM'+(tgIdx>4?' AST':''));
+
+  // Rudder bar
+  const rPct = Math.abs(rudder)/35*50;
+  const rf=document.getElementById('rudderFill'), cs_rf=document.getElementById('cs-rudfill');
+  [rf, cs_rf].forEach(el => {
+    if(!el) return;
+    if(rudder>=0){el.style.left='50%';el.style.width=rPct+'%';el.style.background='#00aa55';}
+    else{el.style.left=(50-rPct)+'%';el.style.width=rPct+'%';el.style.background='#aa5500';}
+  });
+  s('rudderText', rudder.toFixed(1)+'°');
+  s('cs-rudv',    (rudder>=0?'+':'')+rudder.toFixed(1)+'°');
+
+  // Bridge console nav
+  s('cs-hdg', fh(heading));
+  s('cs-cog', fh(cog));
+  s('cs-stw', Math.max(0,stw).toFixed(1)+' kn');
+  s('cs-sog', Math.max(0,sog).toFixed(1)+' kn');
+  s('cs-rot', rotStr);
+  s('tgRpm',  'RPM: '+Math.abs(rpm).toFixed(0));
+
+  // Compass arrows
+  const ha=document.getElementById('hdgArrow'); if(ha) ha.style.transform='rotate('+heading+'deg)';
+  const wa=document.getElementById('windArrow'); if(wa) wa.style.transform='rotate(45deg)';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CANVAS DRAWING
+// ═══════════════════════════════════════════════════════════════
+const canvas = document.getElementById('chartCanvas');
+const ctx    = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const w=document.getElementById('chartWrapper');
+  canvas.width=w.clientWidth; canvas.height=w.clientHeight; drawChart();
+}
+
+// World → Screen: own ship always at screen centre (RM mode)
+function w2s(wx, wy) {
+  const sc = PX_PER_NM / scaleNm[scaleIdx];
+  return [canvas.width*0.47  + (wx-ownX)*sc,
+          canvas.height*0.50 - (wy-ownY)*sc];
+}
+function nm2px(nm) { return nm * PX_PER_NM / scaleNm[scaleIdx]; }
+
+function drawChart() {
+  const W=canvas.width, H=canvas.height;
+  if(!W||!H) return;
+  ctx.clearRect(0,0,W,H);
+
+  // ── SEA ──
+  const seaGrad = ctx.createLinearGradient(0,0,W,H);
+  seaGrad.addColorStop(0,'#001830'); seaGrad.addColorStop(1,'#001a3a');
+  ctx.fillStyle=seaGrad; ctx.fillRect(0,0,W,H);
+
+  // ── GRID (lat/lon lines, moves with ship) ──
+  const sc = PX_PER_NM/scaleNm[scaleIdx];
+  const gridNm = scaleNm[scaleIdx]*3;
+  const gpx = gridNm*sc;
+  const ox = ((W*0.47 - ownX*sc) % gpx + gpx) % gpx;
+  const oy = ((H*0.50 + ownY*sc) % gpx + gpx) % gpx;
+  ctx.strokeStyle='rgba(0,60,100,0.3)'; ctx.lineWidth=0.4;
+  for(let x=ox-gpx;x<W+gpx;x+=gpx){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=oy-gpx;y<H+gpx;y+=gpx){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  // ── DEPTH AREAS ──
+  // Deep (dark blue)
+  ctx.fillStyle='#001a38';
+  ctx.beginPath(); const [bx1,by1]=w2s(-8*PX_PER_NM,-6*PX_PER_NM);
+  ctx.fillRect(0,0,W,H);
+
+  // Medium depth patches
+  ctx.fillStyle='#002040';
+  ctx.beginPath();
+  const [sx1,sy1]=w2s(-5*PX_PER_NM, 2*PX_PER_NM);
+  ctx.ellipse(sx1,sy1, nm2px(3.5), nm2px(2.5), 0.3, 0, Math.PI*2); ctx.fill();
+
+  // Shallow (<15m) — warning colour
+  ctx.fillStyle='rgba(0,60,80,0.55)';
+  ctx.beginPath();
+  const [sh1x,sh1y]=w2s(3*PX_PER_NM,-1*PX_PER_NM);
+  ctx.ellipse(sh1x,sh1y, nm2px(1.2), nm2px(0.8), -0.3, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath();
+  const [sh2x,sh2y]=w2s(-3*PX_PER_NM,-2.5*PX_PER_NM);
+  ctx.ellipse(sh2x,sh2y, nm2px(1.0), nm2px(0.6), 0.5, 0, Math.PI*2); ctx.fill();
+
+  // ── LAND MASSES ──
+  const drawLand = (pts) => {
+    ctx.fillStyle='#1a2e1a'; ctx.strokeStyle='#2a4a2a'; ctx.lineWidth=1.2;
+    ctx.beginPath();
+    const [lx0,ly0]=w2s(pts[0][0]*PX_PER_NM, pts[0][1]*PX_PER_NM);
+    ctx.moveTo(lx0,ly0);
+    for(let i=1;i<pts.length;i++){const [lx,ly]=w2s(pts[i][0]*PX_PER_NM,pts[i][1]*PX_PER_NM);ctx.lineTo(lx,ly);}
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  };
+  // Main coast (right/NE)
+  drawLand([[5,-1],[8,-3],[9,0],[8,3],[7,5],[6,4],[5,2]]);
+  // Peninsula (upper right)
+  drawLand([[6,3],[7,5],[6,7],[5,6],[5,4]]);
+  // Island group (upper left)
+  drawLand([[-3,4],[-2,3],[-1,4],[-2,5]]);
+  drawLand([[-5,2],[-4,1],[-3,2],[-4,3]]);
+  // Shoal patch (south)
+  drawLand([[1,-4],[2,-5],[3,-4],[2,-3]]);
+
+  // ── DEPTH CONTOURS ──
+  const drawContour = (nmR, col, dash) => {
+    const [cx0,cy0]=w2s(0.5*PX_PER_NM,0.5*PX_PER_NM);
+    ctx.strokeStyle=col; ctx.lineWidth=0.9;
+    if(dash) ctx.setLineDash(dash); else ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(cx0,cy0,nm2px(nmR),0,Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
+  };
+  // Safety contour 15m (blue)
+  ctx.strokeStyle='#0055cc'; ctx.lineWidth=2.0; ctx.setLineDash([]);
+  ctx.beginPath();
+  const scPts=[[-0.5,-1.5],[-0.2,-0.5],[0.1,0.5],[0.3,1.5],[0.4,3],[0.2,4.5]];
+  let first=true;
+  scPts.forEach(([nx,ny])=>{const[px,py]=w2s(nx*PX_PER_NM,ny*PX_PER_NM);if(first){ctx.moveTo(px,py);first=false;}else ctx.lineTo(px,py);});
+  ctx.stroke();
+  // Depth labels
+  scPts.forEach(([nx,ny],i)=>{
+    if(i%2===0){const[px,py]=w2s(nx*PX_PER_NM,ny*PX_PER_NM);ctx.fillStyle='#4488aa';ctx.font='8px Courier New';ctx.fillText('15m',px+4,py-4);}
+  });
+  // 30m contour
+  ctx.strokeStyle='#003a88'; ctx.lineWidth=0.8; ctx.setLineDash([5,3]);
+  const [c30x,c30y]=w2s(1*PX_PER_NM,0);
+  ctx.beginPath(); ctx.arc(c30x,c30y,nm2px(2.5),0,Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#336688'; ctx.font='8px Courier New'; ctx.fillText('30m',c30x+nm2px(2.5)+3,c30y);
+
+  // ── DANGER AREAS (hatching) ──
+  const dangerPts=[[[2.5,-1.5],[3.5,-1.5],[3.5,-0.5],[2.5,-0.5]],[[-3,-3],[-2,-3],[-2,-2],[-3,-2]]];
+  dangerPts.forEach(pts=>{
+    ctx.strokeStyle='#660000'; ctx.lineWidth=0.5; ctx.setLineDash([2,3]);
+    ctx.beginPath();
+    const [dx0,dy0]=w2s(pts[0][0]*PX_PER_NM,pts[0][1]*PX_PER_NM); ctx.moveTo(dx0,dy0);
+    for(let i=1;i<pts.length;i++){const[dx,dy]=w2s(pts[i][0]*PX_PER_NM,pts[i][1]*PX_PER_NM);ctx.lineTo(dx,dy);}
+    ctx.closePath(); ctx.stroke();
+    // Hatch
+    for(let k=0;k<4;k++){
+      const[ax,ay]=w2s((pts[0][0]+k*0.25)*PX_PER_NM,pts[0][1]*PX_PER_NM);
+      const[bx,by]=w2s(pts[0][0]*PX_PER_NM,(pts[0][1]+k*0.25)*PX_PER_NM);
+      ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // DANGER label
+    const[lx,ly]=w2s(((pts[0][0]+pts[2][0])/2)*PX_PER_NM,((pts[0][1]+pts[2][1])/2)*PX_PER_NM);
+    ctx.fillStyle='#aa2222'; ctx.font='bold 7px Courier New'; ctx.textAlign='center';
+    ctx.fillText('DANGER',lx,ly); ctx.textAlign='left';
+  });
+
+  // ── NAVIGATION MARKS ──
+  const navmarks = [
+    {type:'buoy_red',   nx:-0.8, ny: 1.2, label:'R2'},
+    {type:'buoy_green', nx: 0.9, ny: 1.4, label:'G1'},
+    {type:'buoy_red',   nx:-0.4, ny:-0.2, label:'R4'},
+    {type:'buoy_green', nx: 0.5, ny:-0.1, label:'G3'},
+    {type:'buoy_card',  nx: 2.8, ny:-1.0, label:'E CARD'},
+    {type:'buoy_card',  nx:-2.0, ny: 1.8, label:'N CARD'},
+    {type:'light',      nx: 4.5, ny: 2.5, label:'Fl.R 4s'},
+    {type:'light',      nx:-1.5, ny: 3.8, label:'Fl.G 3s'},
+    {type:'anchorage',  nx:-1.0, ny: 2.5, label:'ANCH'},
+    {type:'anchorage',  nx: 0.5, ny: 3.8, label:'ANCH'},
+  ];
+  navmarks.forEach(nm => {
+    const [mx,my] = w2s(nm.nx*PX_PER_NM, nm.ny*PX_PER_NM);
+    ctx.textAlign='left';
+    if(nm.type==='buoy_red'){
+      ctx.fillStyle='#ff3333'; ctx.strokeStyle='#ff6666'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(mx,my-8); ctx.lineTo(mx-4,my+2); ctx.lineTo(mx+4,my+2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx,my+2); ctx.lineTo(mx,my+6); ctx.strokeStyle='#669966'; ctx.lineWidth=0.8; ctx.stroke();
+      ctx.fillStyle='#ff8888'; ctx.font='7px Courier New'; ctx.fillText(nm.label,mx+5,my-2);
+    } else if(nm.type==='buoy_green'){
+      ctx.fillStyle='#22cc44'; ctx.strokeStyle='#44ff66'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(mx,my+2); ctx.lineTo(mx-4,my-8); ctx.lineTo(mx+4,my-8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx,my+2); ctx.lineTo(mx,my+6); ctx.strokeStyle='#669966'; ctx.lineWidth=0.8; ctx.stroke();
+      ctx.fillStyle='#88ff88'; ctx.font='7px Courier New'; ctx.fillText(nm.label,mx+5,my-2);
+    } else if(nm.type==='buoy_card'){
+      ctx.fillStyle='#ffdd00'; ctx.strokeStyle='#000'; ctx.lineWidth=0.8;
+      ctx.beginPath(); ctx.arc(mx,my,5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle='#000';
+      ctx.beginPath(); ctx.moveTo(mx,my-5); ctx.lineTo(mx-3,my); ctx.lineTo(mx+3,my); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(mx,my+5); ctx.lineTo(mx-3,my); ctx.lineTo(mx+3,my); ctx.fill();
+      ctx.fillStyle='#ffff66'; ctx.font='7px Courier New'; ctx.fillText(nm.label,mx+7,my+3);
+    } else if(nm.type==='light'){
+      ctx.strokeStyle='#ff8800'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.arc(mx,my,4,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle='#ff8800'; ctx.beginPath(); ctx.arc(mx,my,2,0,Math.PI*2); ctx.fill();
+      // Flash circle
+      ctx.strokeStyle='rgba(255,140,0,'+(0.2+0.3*Math.sin(frame*0.15))+')';
+      ctx.lineWidth=1; ctx.beginPath(); ctx.arc(mx,my,8+Math.sin(frame*0.15)*3,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle='#ffaa44'; ctx.font='7px Courier New'; ctx.fillText(nm.label,mx+8,my+3);
+    } else if(nm.type==='anchorage'){
+      ctx.strokeStyle='#0088ff'; ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.arc(mx,my,6,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle='#0088ff'; ctx.font='bold 9px Courier New'; ctx.textAlign='center';
+      ctx.fillText('⚓',mx,my+3); ctx.textAlign='left';
+      ctx.fillStyle='#4499ff'; ctx.font='7px Courier New'; ctx.fillText(nm.label,mx+8,my+3);
+    }
+  });
+
+  // ── ROUTE ──
+  if(layers.route){
+    const rpts = ROUTE_NM.map(w => w2s(w.x*PX_PER_NM, w.y*PX_PER_NM));
+    // XTD corridor
+    const xtdPx = nm2px(0.2);
+    ctx.strokeStyle='rgba(255,136,0,0.12)'; ctx.lineWidth=xtdPx*2; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(rpts[0][0],rpts[0][1]);
+    rpts.forEach(p=>ctx.lineTo(p[0],p[1])); ctx.stroke();
+    // Route line
+    ctx.strokeStyle='#ff8800'; ctx.lineWidth=1.5; ctx.setLineDash([8,4]);
+    ctx.beginPath(); ctx.moveTo(rpts[0][0],rpts[0][1]);
+    rpts.forEach(p=>ctx.lineTo(p[0],p[1])); ctx.stroke();
+    ctx.setLineDash([]);
+    // Waypoints
+    rpts.forEach(([rx,ry],i)=>{
+      const isPassed = i<2, isActive = i===2;
+      ctx.strokeStyle = isActive?'#ffff00':isPassed?'#336633':'#ff8800';
+      ctx.fillStyle   = isActive?'rgba(255,255,0,0.2)':isPassed?'rgba(0,100,0,0.2)':'rgba(255,136,0,0.1)';
+      ctx.lineWidth   = isActive?2:1.2;
+      ctx.beginPath(); ctx.arc(rx,ry,isActive?7:5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      if(isPassed){
+        ctx.fillStyle='#336633'; ctx.font='8px Courier New';
+        ctx.fillText('✓',rx-4,ry+3);
+      }
+      ctx.fillStyle = isActive?'#ffff44':'#ffaa44';
+      ctx.font=(isActive?'bold ':'')+' 8px Courier New';
+      ctx.fillText(ROUTE_NM[i].label,rx+8,ry-3);
+    });
+  }
+
+  // ── AIS TARGETS ──
+  if(layers.ais){
+    AIS.forEach((t,i)=>{
+      const [ax,ay]=w2s(t.wx,t.wy);
+      // Don't draw if off screen
+      if(ax<-30||ax>W+30||ay<-30||ay>H+30) return;
+
+      const sel   = i===selectedAIS;
+      const col   = sel?'#ffff00':'#00aaff';
+      const cogR  = t.cog*Math.PI/180;
+      const hdgR  = t.hdg*Math.PI/180;
+
+      // CPA ring (nearest targets)
+      if(t.id===3){
+        ctx.strokeStyle='rgba(255,80,80,0.35)'; ctx.lineWidth=1; ctx.setLineDash([3,3]);
+        ctx.beginPath(); ctx.arc(ax,ay,nm2px(0.5),0,Math.PI*2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // COG vector (solid, proportional to SOG)
+      const vlen = nm2px(t.sog/6);
+      ctx.strokeStyle=col; ctx.lineWidth=sel?2:1.5; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(ax,ay);
+      const vx=ax+Math.sin(cogR)*vlen, vy=ay-Math.cos(cogR)*vlen;
+      ctx.lineTo(vx,vy); ctx.stroke();
+      // Arrowhead
+      ctx.save(); ctx.translate(vx,vy); ctx.rotate(cogR);
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-3,7); ctx.lineTo(3,7); ctx.closePath();
+      ctx.fillStyle=col; ctx.fill(); ctx.restore();
+      // HDG dashed line
+      ctx.strokeStyle=col+'88'; ctx.lineWidth=0.8; ctx.setLineDash([3,3]);
+      ctx.beginPath(); ctx.moveTo(ax,ay);
+      ctx.lineTo(ax+Math.sin(hdgR)*20, ay-Math.cos(hdgR)*20); ctx.stroke();
+      ctx.setLineDash([]);
+      // Ship symbol (rotated to HDG)
+      ctx.strokeStyle=col; ctx.lineWidth=sel?2:1.5;
+      ctx.save(); ctx.translate(ax,ay); ctx.rotate(hdgR);
+      ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(-5,7); ctx.lineTo(0,3); ctx.lineTo(5,7); ctx.closePath();
+      ctx.stroke();
+      if(sel){ctx.fillStyle='rgba(255,255,0,0.15)';ctx.fill();}
+      ctx.restore();
+      // Label
+      ctx.fillStyle=sel?'#ffff44':'#55aaff';
+      ctx.font=(sel?'bold ':'')+'8px Courier New'; ctx.textAlign='left';
+      ctx.fillText(t.name.split(' ')[0],ax+9,ay-5);
+      ctx.fillStyle='rgba(100,180,255,0.7)'; ctx.font='7px Courier New';
+      ctx.fillText(t.sog.toFixed(1)+'kn',ax+9,ay+5);
+    });
+  }
+
+  // ── EBL ──
+  if(layers.ebl){
+    const sx=canvas.width*0.47, sy=canvas.height*0.50;
+    const ang=eblAngle*Math.PI/180;
+    ctx.strokeStyle='#00ff88'; ctx.lineWidth=1; ctx.setLineDash([5,3]);
+    ctx.beginPath(); ctx.moveTo(sx,sy);
+    ctx.lineTo(sx+Math.sin(ang)*Math.max(W,H), sy-Math.cos(ang)*Math.max(W,H));
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#00ff88'; ctx.font='8px Courier New'; ctx.textAlign='left';
+    ctx.fillText('EBL '+eblAngle.toFixed(1)+'°',
+      sx+Math.sin(ang)*80+5, sy-Math.cos(ang)*80);
+  }
+  // ── VRM ──
+  if(layers.vrm){
+    const sx=canvas.width*0.47, sy=canvas.height*0.50;
+    const r=nm2px(vrmRange);
+    ctx.strokeStyle='#00ff88'; ctx.lineWidth=1; ctx.setLineDash([5,3]);
+    ctx.beginPath(); ctx.arc(sx,sy,r,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#00ff88'; ctx.font='8px Courier New'; ctx.textAlign='left';
+    ctx.fillText(vrmRange.toFixed(2)+'nm', sx+r*0.707+3, sy-r*0.707);
+  }
+  // ── PARALLEL INDEX ──
+  if(layers.pi){
+    ctx.strokeStyle='#88ff88'; ctx.lineWidth=0.9; ctx.setLineDash([4,4]);
+    const d=nm2px(0.5);
+    [[-d,0],[0,0],[d,0]].forEach(([off,])=>{
+      ctx.beginPath(); ctx.moveTo(0,H*0.5+off); ctx.lineTo(W,H*0.5+off); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+  }
+  // ── GUARD RING ──
+  if(layers.guard){
+    const sx=canvas.width*0.47, sy=canvas.height*0.50;
+    const gr=nm2px(1.0);
+    ctx.strokeStyle='rgba(255,255,0,0.6)'; ctx.lineWidth=1.5; ctx.setLineDash([8,4]);
+    ctx.beginPath(); ctx.arc(sx,sy,gr,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='rgba(255,255,0,0.04)'; ctx.beginPath(); ctx.arc(sx,sy,gr,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#ffff44'; ctx.font='8px Courier New'; ctx.textAlign='left';
+    ctx.fillText('GUARD 1.0nm',sx+gr+4,sy);
+  }
+  // ── RADAR OVERLAY ──
+  if(layers.radar){
+    AIS.forEach(t=>{
+      const [rx,ry]=w2s(t.wx,t.wy);
+      if(rx<0||rx>W||ry<0||ry>H) return;
+      ctx.fillStyle='rgba(0,255,80,0.08)';
+      ctx.beginPath(); ctx.arc(rx,ry,22,0,Math.PI*2); ctx.fill();
+    });
+  }
+  // ── RANGE RINGS ──
+  const sx0=canvas.width*0.47, sy0=canvas.height*0.50;
+  ctx.strokeStyle='rgba(0,100,0,0.3)'; ctx.lineWidth=0.5;
+  [1,2,3].forEach(n=>{
+    const r=nm2px(n);
+    ctx.beginPath(); ctx.arc(sx0,sy0,r,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle='rgba(0,150,0,0.5)'; ctx.font='7px Courier New'; ctx.textAlign='left';
+    ctx.fillText(n+'nm',sx0+r*0.707+2,sy0-r*0.707-2);
+  });
+
+  // ── OWN SHIP ──
+  const ox2=canvas.width*0.47, oy2=canvas.height*0.50;
+  const hdgR  = (headingMode==='NUP'?heading:0)*Math.PI/180;
+  const cogR2 = (headingMode==='NUP'?cog:0)*Math.PI/180;
+
+  // COG/SOG vector — WHITE solid
+  const sogLen = nm2px(Math.max(0,sog)/6);
+  ctx.strokeStyle='#ffffff'; ctx.lineWidth=2; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(ox2,oy2);
+  const cvx=ox2+Math.sin(cogR2)*sogLen, cvy=oy2-Math.cos(cogR2)*sogLen;
+  ctx.lineTo(cvx,cvy); ctx.stroke();
+  ctx.save(); ctx.translate(cvx,cvy); ctx.rotate(cogR2);
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-4,9); ctx.lineTo(4,9); ctx.closePath();
+  ctx.fillStyle='#ffffff'; ctx.fill(); ctx.restore();
+  // COG label
+  ctx.fillStyle='#ccffcc'; ctx.font='bold 8px Courier New'; ctx.textAlign='left';
+  ctx.fillText('COG '+String(Math.round(((cog%360)+360)%360)).padStart(3,'0')+'° '+Math.max(0,sog).toFixed(1)+'kn',
+    cvx+4, cvy-3);
+
+  // HDG/STW vector — YELLOW dashed
+  const stwLen = nm2px(Math.max(0,stw)/6);
+  ctx.strokeStyle='#ffdd00'; ctx.lineWidth=1.5; ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(ox2,oy2);
+  const hvx=ox2+Math.sin(hdgR)*stwLen, hvy=oy2-Math.cos(hdgR)*stwLen;
+  ctx.lineTo(hvx,hvy); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='#ffee88'; ctx.font='8px Courier New';
+  ctx.fillText('HDG '+String(Math.round(((heading%360)+360)%360)).padStart(3,'0')+'° '+Math.max(0,stw).toFixed(1)+'kn',
+    hvx+4, hvy+10);
+
+  // Own ship symbol
+  ctx.save(); ctx.translate(ox2,oy2); ctx.rotate(hdgR);
+  ctx.strokeStyle='#ffffff'; ctx.fillStyle='rgba(255,255,255,0.18)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(0,-16); ctx.lineTo(-8,10); ctx.lineTo(0,5); ctx.lineTo(8,10); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  // MOB
+  if(mobActive){
+    const mm=document.getElementById('mobMarker');
+    if(mm) mm.style.display='block';
+  }
+
+  // ── NORTH ARROW ──
+  ctx.save(); ctx.translate(W-26,58);
+  ctx.strokeStyle='#cccccc'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(0,-18); ctx.lineTo(0,18); ctx.stroke();
+  ctx.fillStyle='#ff4444';
+  ctx.beginPath(); ctx.moveTo(0,-18); ctx.lineTo(-5,-6); ctx.lineTo(5,-6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#888';
+  ctx.beginPath(); ctx.moveTo(0,18); ctx.lineTo(-5,6); ctx.lineTo(5,6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#ffffff'; ctx.font='bold 9px Courier New'; ctx.textAlign='center';
+  ctx.fillText('N',0,-22); ctx.restore();
+
+  // ── CHART LABEL ──
+  ctx.fillStyle='rgba(0,120,120,0.7)'; ctx.font='8px Courier New'; ctx.textAlign='left';
+  ctx.fillText('ENC JP2-21000 — TOKYO WAN  S-57 Ed.3.1',8,H-28);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TOOLBAR FUNCTIONS
+// ═══════════════════════════════════════════════════════════════
+function setHeadingMode(m){
+  headingMode=m;
+  ['NUP','CUP','HUP'].forEach(x=>{
+    document.getElementById('btn'+x.charAt(0)+x.slice(1).toLowerCase()).classList.toggle('active',x===m);
+    const cb=document.getElementById('cb-'+x.toLowerCase()); if(cb) cb.classList.toggle('toggled',x===m);
+  });
+  document.getElementById('modeIndicator').textContent=m+' | '+motionMode+' | ENC S-57';
+}
+function setMotion(m){
+  motionMode=m;
+  ['TM','RM'].forEach(x=>{
+    document.getElementById('btn'+x).classList.toggle('active',x===m);
+    const cb=document.getElementById('cb-'+x.toLowerCase()); if(cb) cb.classList.toggle('toggled',x===m);
+  });
+  document.getElementById('modeIndicator').textContent=headingMode+' | '+m+' | ENC S-57';
+}
+function toggleLayer(l){
+  layers[l]=!layers[l];
+  const btnMap={ebl:'btnEBL',vrm:'btnVRM',pi:'btnPI',radar:'btnRADAR',ais:'btnAIS',tt:'btnTT',route:'btnROUTE',guard:'btnGUARD'};
+  if(btnMap[l]){const b=document.getElementById(btnMap[l]);if(b)b.classList.toggle('active',layers[l]);}
+}
+function changeScale(d){
+  scaleIdx=Math.max(0,Math.min(scales.length-1,scaleIdx-d));
+  document.getElementById('dispScale').textContent=scales[scaleIdx];
+  drawChart();
+}
+function goHome(){ ownX=0; ownY=0; }
+function toggleHelp(){ document.getElementById('helpBox').classList.toggle('open'); }
+function silenceAlert(){ document.getElementById('statusMsg').textContent='BUZZER SILENCED'; }
+function ackAlert(){
+  document.getElementById('statusMsg').textContent='ALERT ACKNOWLEDGED';
+  setTimeout(()=>document.getElementById('statusMsg').textContent='SYSTEM NORMAL — TRAINING MODE',2000);
+}
+function toggleMOB(){
+  mobActive=!mobActive;
+  document.getElementById('btnMOB').classList.toggle('mob-active',mobActive);
+  const mm=document.getElementById('mobMarker');
+  if(mm) mm.style.display=mobActive?'block':'none';
+  const strip=document.getElementById('alertStrip');
+  if(mobActive&&strip) strip.innerHTML='<span style="color:#ff4444;animation:mobFlash 0.8s infinite;">&#9679; MOB ACTIVATED — POSITION MARKED</span>';
+  addLog(mobActive?'MOB ACTIVATED':'MOB CLEARED','MASTER');
+}
+function cycleBrightness(){
+  const modes=['DAY','DUSK','NIGHT','DAWN','BRIGHT'];
+  const filters={DAY:'brightness(1)',DUSK:'brightness(0.82) sepia(0.2)',NIGHT:'brightness(0.4) hue-rotate(25deg)',DAWN:'brightness(0.65) sepia(0.1)',BRIGHT:'brightness(1.3)'};
+  const cur=document.getElementById('btnBright').dataset.mode||'DAY';
+  const nx=modes[(modes.indexOf(cur)+1)%modes.length];
+  document.getElementById('btnBright').dataset.mode=nx;
+  document.getElementById('mainECDIS').style.filter=filters[nx]||'';
+}
+
+// Mouse cursor tracking
+canvas.addEventListener('mousemove',e=>{
+  const rect=canvas.getBoundingClientRect();
+  const scX=canvas.width/rect.width, scY=canvas.height/rect.height;
+  const x=(e.clientX-rect.left)*scX, y=(e.clientY-rect.top)*scY;
+  const cx=canvas.width*0.47, cy=canvas.height*0.50;
+  const dx=x-cx, dy=-(y-cy);
+  const sc=PX_PER_NM/scaleNm[scaleIdx];
+  const distNm=Math.sqrt(dx*dx+dy*dy)/sc;
+  const ang=((Math.atan2(dx,dy)*180/Math.PI)+360)%360;
+  document.getElementById('curBrg').textContent=String(Math.round(ang)).padStart(3,'0')+'°';
+  document.getElementById('curRng').textContent=distNm.toFixed(2)+'nm';
+  const lat=(35.705+(ownY+dy/sc)*scaleNm[scaleIdx]/PX_PER_NM*0.01).toFixed(3);
+  const lon=(139.763+(ownX+dx/sc)*scaleNm[scaleIdx]/PX_PER_NM*0.01).toFixed(3);
+  document.getElementById('curLat').textContent=Math.floor(lat)+'°'+((Math.abs(lat)%1)*60).toFixed(2)+"'N";
+  document.getElementById('curLon').textContent=Math.floor(lon)+'°'+((Math.abs(lon)%1)*60).toFixed(2)+"'E";
+  eblAngle=ang; eblAngle=((eblAngle+360)%360);
+});
+canvas.addEventListener('click',closeModal);
+
+// Tabs
+function switchTab(n){
+  ['sensor','ais','alert','conning'].forEach(t=>{
+    document.getElementById('panel-'+t).classList.toggle('active',t===n);
+    document.getElementById('tab-'+t).classList.toggle('active',t===n);
+  });
+}
+
+// AIS list
+function buildAISList(){
+  const el=document.getElementById('aisList'); if(!el) return;
+  el.innerHTML=AIS.map((t,i)=>`
+    <div class="ais-target${i===selectedAIS?' selected':''}" onclick="selectAIS(${i})">
+      <div class="ais-name">${t.name}</div>
+      <div class="ais-info">COG:${t.cog}° SOG:${t.sog}kn BRG:${Math.round(Math.atan2(t.wx-ownX,t.wy-ownY)*180/Math.PI+360)%360}°</div>
+      <div class="ais-info">MMSI:${t.mmsi} DEST:${t.dest}</div>
+    </div>`).join('');
+}
+function selectAIS(i){
+  selectedAIS=i===selectedAIS?null:i;
+  buildAISList();
+  if(selectedAIS!==null){
+    document.getElementById('aisDetailSection').style.display='block';
+    const t=AIS[selectedAIS];
+    document.getElementById('aisDetail').innerHTML=`
+      <div class="rp-row"><span class="rp-key">NAME</span><span class="rp-val">${t.name}</span></div>
+      <div class="rp-row"><span class="rp-key">MMSI</span><span class="rp-val">${t.mmsi}</span></div>
+      <div class="rp-row"><span class="rp-key">CS</span><span class="rp-val">${t.cs}</span></div>
+      <div class="rp-row"><span class="rp-key">COG</span><span class="rp-val">${t.cog}°</span></div>
+      <div class="rp-row"><span class="rp-key">SOG</span><span class="rp-val">${t.sog}kn</span></div>
+      <div class="rp-row"><span class="rp-key">HDG</span><span class="rp-val">${t.hdg}°</span></div>
+      <div class="rp-row"><span class="rp-key">TYPE</span><span class="rp-val">${typeTxt[t.type]||'Vessel'}</span></div>
+      <div class="rp-row"><span class="rp-key">LENGTH</span><span class="rp-val">${t.len}m</span></div>
+      <div class="rp-row"><span class="rp-key">DRAFT</span><span class="rp-val">${t.draft}m</span></div>
+      <div class="rp-row"><span class="rp-key">DEST</span><span class="rp-val">${t.dest}</span></div>
+      <div class="rp-row"><span class="rp-key">STATUS</span><span class="rp-val">${navTxt[t.nav]||'Under Way'}</span></div>`;
+  } else {
+    document.getElementById('aisDetailSection').style.display='none';
+  }
+}
+
+// Alert list
+function buildAlertList(){
+  const el=document.getElementById('alertList'); if(!el) return;
+  el.innerHTML=ALERTS.map(a=>`
+    <div class="alert-item">
+      <div class="alert-dot dot-${a.level}"></div>
+      <div class="alert-text">${a.text}</div>
+    </div>`).join('');
+}
+
+// Clock
+function updateClock(){
+  const t=new Date(), p=n=>String(n).padStart(2,'0');
+  document.getElementById('clockDisplay').textContent=
+    `UTC ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}:${p(t.getUTCSeconds())} | ${t.getUTCFullYear()}-${p(t.getUTCMonth()+1)}-${p(t.getUTCDate())}`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MODALS
+// ═══════════════════════════════════════════════════════════════
+const modalData={
+  waypoint:'WAYPOINT / ROUTE LIST',chart:'CHART INFORMATION',daynight:'DAY / NIGHT MODE',
+  sensor:'SENSOR SELECTION',ownship:'OWN SHIP AIS INFO',pi:'PARALLEL INDEX LINES',
+  mob_detail:'MAN OVERBOARD',playback:'TRACK PLAYBACK',chart_maint:'CHART MAINTENANCE',about:'SYSTEM INFORMATION'
+};
+const modalContent={
+  waypoint:()=>`<div style="color:#669966;font-size:9px;margin-bottom:4px;">ROUTE: TOKYO WAN APPROACH</div>`+
+    ROUTE_NM.map((w,i)=>`<div style="border:1px solid #1a3a1a;padding:4px;margin:2px 0;background:${i===2?'#001a00':'#080f08'};font-size:9px;">
+      <div style="color:${i===2?'#ffff44':i<2?'#336633':'#669966'}">${i===2?'▶ ':i<2?'✓ ':'  '}${w.label}</div>
+      <div class="rp-row"><span class="rp-key">COURSE</span><span class="rp-val">${i<ROUTE_NM.length-1?Math.round(Math.atan2(ROUTE_NM[Math.min(i+1,ROUTE_NM.length-1)].x-w.x,ROUTE_NM[Math.min(i+1,ROUTE_NM.length-1)].y-w.y)*180/Math.PI+360)%360+'°':'—'}</span></div>
+    </div>`).join('')+
+    '<div class="modal-note">Max 512 WPTs per route. XTD limits ±0.2nm. Safety contour 15m.</div>',
+  chart:()=>`<div class="rp-row"><span class="rp-key">TYPE</span><span class="rp-val">ENC S-57 Ed.3.1</span></div>
+    <div class="rp-row"><span class="rp-key">CELL ID</span><span class="rp-val">JP2-21000</span></div>
+    <div class="rp-row"><span class="rp-key">AREA</span><span class="rp-val">TOKYO WAN</span></div>
+    <div class="rp-row"><span class="rp-key">SCALE</span><span class="rp-val">${scales[scaleIdx]}</span></div>
+    <div class="rp-row"><span class="rp-key">SAFETY CTR</span><span class="rp-val">15.0m</span></div>
+    <div class="modal-note">IMO MSC.232(82) compliant. S-63 encrypted ENC supported.</div>`,
+  daynight:()=>`<div style="color:#669966;font-size:9px;margin-bottom:6px;">SELECT DISPLAY MODE</div>`+
+    ['DAY','DUSK','NIGHT','DAWN','BRIGHT'].map(m=>`<button onclick="setDN('${m}')" style="display:block;width:100%;margin:3px 0;padding:6px;background:${dnMode===m?'#003300':'#0a150a'};border:1px solid ${dnMode===m?'#00cc44':'#1a3a1a'};color:${dnMode===m?'#00ff55':'#669966'};cursor:pointer;font-family:Courier New;font-size:10px;text-align:left;">${dnMode===m?'▶ ':' '}${m}</button>`).join('')+
+    '<div class="modal-note">Cycles brightness to suit ambient bridge light.</div>',
+  sensor:()=>`<div class="rp-row"><span class="rp-key">GPS 1</span><span class="rp-val normal">NORMAL</span></div>
+    <div class="rp-row"><span class="rp-key">GYRO 1</span><span class="rp-val normal">NORMAL</span></div>
+    <div class="rp-row"><span class="rp-key">LOG</span><span class="rp-val normal">NORMAL</span></div>
+    <div class="rp-row"><span class="rp-key">RAIM</span><span class="rp-val">IN USE</span></div>
+    <div class="modal-note">All primary sensors nominal. Secondary GPS on standby.</div>`,
+  ownship:()=>`<div class="rp-row"><span class="rp-key">MMSI</span><span class="rp-val">431000001</span></div>
+    <div class="rp-row"><span class="rp-key">NAME</span><span class="rp-val">TRAINING VESSEL</span></div>
+    <div class="rp-row"><span class="rp-key">CS</span><span class="rp-val">JKTR</span></div>
+    <div class="rp-row"><span class="rp-key">IMO</span><span class="rp-val">123456789</span></div>
+    <div class="rp-row"><span class="rp-key">TYPE</span><span class="rp-val">Cargo</span></div>
+    <div class="rp-row"><span class="rp-key">LENGTH</span><span class="rp-val">150m</span></div>
+    <div class="rp-row"><span class="rp-key">BEAM</span><span class="rp-val">24m</span></div>
+    <div class="rp-row"><span class="rp-key">DRAFT</span><span class="rp-val">7.5m</span></div>
+    <div class="rp-row"><span class="rp-key">DEST</span><span class="rp-val">YOKOHAMA</span></div>`,
+  pi:()=>`<div class="rp-row"><span class="rp-key">PI 1</span><span class="rp-val">0.5nm PORT</span></div>
+    <div class="rp-row"><span class="rp-key">PI 2</span><span class="rp-val">0.5nm STBD</span></div>
+    <div class="modal-note">PI lines run parallel to route. Toggle PI button to show/hide.</div>`,
+  mob_detail:()=>`<div class="rp-row"><span class="rp-key">STATUS</span><span class="rp-val" style="color:${mobActive?'#ff4444':'#669966'}">${mobActive?'● ACTIVE':'○ INACTIVE'}</span></div>
+    <div class="rp-row"><span class="rp-key">LAT</span><span class="rp-val">35°42.3'N</span></div>
+    <div class="rp-row"><span class="rp-key">LON</span><span class="rp-val">139°45.8'E</span></div>
+    <div class="modal-note">MOB marks own ship position at activation. Press MOB to activate/clear.</div>`,
+  playback:()=>`<div class="rp-row"><span class="rp-key">LOG MEDIA</span><span class="rp-val">SSD INTERNAL</span></div>
+    <div class="rp-row"><span class="rp-key">SPEED</span><span class="rp-val">1×</span></div>
+    <div class="modal-note">Navigation data logged continuously. Use playback to review sailed track.</div>`,
+  chart_maint:()=>`<div class="rp-row"><span class="rp-key">S-57 UPDATE</span><span class="rp-val">2024-12-15</span></div>
+    <div class="rp-row"><span class="rp-key">PRIMAR</span><span class="rp-val">ECDIS SVC</span></div>
+    <div class="rp-row"><span class="rp-key">S-63 ENCRYPT</span><span class="rp-val">SUPPORTED</span></div>
+    <div class="modal-note">Charts updated via USB or network. S-63 encryption compliant.</div>`,
+  about:()=>`<div class="rp-row"><span class="rp-key">MODEL</span><span class="rp-val">JAN-9201</span></div>
+    <div class="rp-row"><span class="rp-key">IMO STD</span><span class="rp-val">MSC.232(82)</span></div>
+    <div class="rp-row"><span class="rp-key">IHO S-52</span><span class="rp-val">Ed.6.1</span></div>
+    <div class="rp-row"><span class="rp-key">DISPLAY</span><span class="rp-val">26-inch WUXGA</span></div>
+    <div class="rp-row"><span class="rp-key">SIMULATOR</span><span class="rp-val">CASY SIMULATIONS</span></div>
+    <div class="rp-row"><span class="rp-key">VERSION</span><span class="rp-val">Training v3.0</span></div>
+    <div class="modal-note" style="color:#ffdd00;">CASY SIMULATIONS — For training use only. Not for actual navigation.</div>`,
+};
+function openModal(n){
+  document.getElementById('modalTitle').textContent=modalData[n]||n.toUpperCase();
+  document.getElementById('modalContent').innerHTML=(modalContent[n]||(() => '<div>No data.</div>'))();
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('open'); }
+function setDN(m){
+  dnMode=m;
+  const f={DAY:'brightness(1)',DUSK:'brightness(0.82) sepia(0.22)',NIGHT:'brightness(0.42) hue-rotate(25deg)',DAWN:'brightness(0.65) sepia(0.1)',BRIGHT:'brightness(1.28)'};
+  document.getElementById('mainECDIS').style.filter=f[m]||'';
+  document.getElementById('dnBtn').textContent=m;
+  closeModal();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MAIN LOOP
+// ═══════════════════════════════════════════════════════════════
+function tick(now){
+  frame++;
+  physics(now);
+  if(frame%8===0){
+    updateDisplays();
+    drawChart();
+    buildAISList();
+  }
+  if(frame%60===0) updateClock();
+  if(frame%180===0){
+    const msgs=['&#9679; SYSTEM NORMAL','&#9679; AIS: 6 TARGETS ACTIVE','&#9679; GPS POSITION OK','&#9679; ROUTE MONITORING ON','&#9679; S-57 ENC LOADED'];
+    const strip=document.getElementById('alertStrip');
+    if(!mobActive&&strip) strip.innerHTML='<span>'+msgs[Math.floor(frame/180)%msgs.length]+'</span>';
+  }
+  requestAnimationFrame(tick);
+}
+
+window.addEventListener('resize', ()=>{ resizeCanvas(); });
+window.addEventListener('load', ()=>{
+  resizeCanvas();
+  updateClock();
+  buildAISList();
+  buildAlertList();
+  buildTelegraph();
+  setHeadingMode('NUP');
+  setMotion('RM');
+  addLog('ENGINE: FULL AHEAD','MASTER');
+  addLog('HELM: MIDSHIPS','PILOT');
+  addLog('ROUTE MONITORING ON','OOW');
+  requestAnimationFrame(tick);
+});
+</script>
+</body>
+</html>
